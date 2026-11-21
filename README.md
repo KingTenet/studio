@@ -72,6 +72,7 @@ cd web && pnpm install && pnpm build             # the cockpit page
 node scripts/lib/studio-server.js                # http://localhost:4000 (STUDIO_HOME, STUDIO_PORT)
 node --test scripts/lib/*.test.js                # server and script tests
 cd web && pnpm test && pnpm lint                 # page tests
+bash scripts/live-mode-check.sh                  # Ask/Plan/Build against the real Claude Code (opt-in: spends tokens)
 ```
 
 `studio up` sets `STUDIO_DIR` to this folder in the environment Claude runs in, because the hooks and skills find their scripts through it. To try it without touching a real app or session: `STUDIO_HOME=<a temp folder with a config.json> STUDIO_PORT=<free port> STUDIO_WORKSPACE=studio-test STUDIO_CLAUDE_CMD='sleep 86400' STUDIO_NO_OPEN=1 bin/studio up`.
