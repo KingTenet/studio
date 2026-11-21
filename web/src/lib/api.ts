@@ -1,4 +1,4 @@
-import type { ArtifactNote, ArtifactsView, ControlState, FeatureCheck, Mode, Preview, SessionView, WentBack } from './types'
+import type { ArtifactNote, ArtifactsView, ControlState, Feature, FeatureCheck, Mode, Preview, Proposal, SessionView, WentBack } from './types'
 
 const API = '/_env/api'
 const HEADERS = { 'Content-Type': 'application/json', 'X-Studio': '1' }
@@ -103,6 +103,19 @@ export const endPreview = () => featureAction<{ tag: string }>('/version/end-pre
 /** Restores an old version as a new one: its code, on top of the latest, tagged as the next version. */
 export const restoreVersion = (tag: string) => featureAction<{ version: string; sha: string; restored: string }>('/version/restore', { tag }, 'That version could not be restored.')
 /** Sets the chat's Ask / Plan / Build switch, from the next message on (and Claude's effort for it). */
+/** A copy's kept versions, sent to its owner as a pull request (or the open one updated). */
+export const sendProposal = () => featureAction<{ number: number; url: string; branch: string; versions: { tag: string; name: string }[]; updated: boolean }>('/proposal/send', {}, 'It could not be sent.')
+/** Tries a proposal as a feature; `message` is what to send Claude, in Build, when its changes clash with the app's (else null). */
+export const tryProposal = (number: number) => featureAction<{ feature: Feature; conflicts: string[]; message: string | null }>('/proposal/try', { number }, 'It could not be opened.')
+/** The pull requests sent from copies of the app; `fresh` asks GitHub again rather than taking the last minute's answer. */
+export const getProposals = async (fresh = false): Promise<{ proposals: Proposal[] } | { error: string }> => {
+  try {
+    const res = await fetch(API + '/proposals' + (fresh ? '?fresh=1' : ''))
+    return (await res.json()) as { proposals: Proposal[] } | { error: string }
+  } catch {
+    return { error: "The studio isn't answering, so the proposals couldn't be fetched." }
+  }
+}
 export const setMode = (mode: Mode) => featureAction<{ mode: Mode }>('/mode', { mode }, 'The mode could not be changed.')
 export const setTooltips = (tooltips: boolean) => post('/prefs', { tooltips })
 /** The last 50 lines of the app's dev server output (data/logs/dev.log), '' when there are none or the server isn't answering. */

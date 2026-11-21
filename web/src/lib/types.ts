@@ -28,8 +28,29 @@ export type Checkpoint = {
   at: string
 }
 
-/** The feature being built: develop, from main at `base`, with a checkpoint per Build turn that changed files. */
-export type Feature = { name: string; startedAt: string; base: string; checkpoints: Checkpoint[] }
+/** A pull request sent from a copy of the app (proposal.js), as a feature tried from it notes it. */
+export type ProposalRef = { number: number; url: string; author: string; title: string; repo: string }
+
+/**
+ * The feature being built: develop, from main at `base`, with a checkpoint per Build turn that changed files; `proposal` when it
+ * is a pull request being tried (closed when it is kept or discarded).
+ */
+export type Feature = { name: string; startedAt: string; base: string; checkpoints: Checkpoint[]; proposal?: ProposalRef }
+
+/** An open pull request sent from a copy of the app, for the owner to try. */
+export type Proposal = { number: number; title: string; author: string; url: string; branch: string; body: string }
+
+/**
+ * In a copy of someone's app (studio clone): its source on GitHub (`repo`, owner/repo, or null when it isn't on GitHub and can't
+ * be sent to), the versions kept since the last send (or since cloning) and the pull request last sent.
+ */
+export type Copy = {
+  upstream: string
+  repo: string | null
+  owner: string | null
+  unsent: { tag: string; name: string }[]
+  sent: { number: number; url: string; branch: string; head: string; at: string } | null
+}
 
 /** After going back to a checkpoint, until the next message: the one gone back to and the later checkpoints' labels, which Bring them back restores. */
 export type WentBack = { to: { sha: string; label: string }; discarded: string[] }
@@ -83,6 +104,8 @@ export type App = {
   wentBack: WentBack | null
   /** The versions kept so far, oldest first. */
   versions: Version[]
+  /** When the app is a copy of someone else's: where it came from and what can be sent back; null for an app of your own. */
+  copy: Copy | null
   /** The old version being previewed, or null when the app is at the latest. */
   preview: Preview | null
   /** The chat's switch: what the next message may do. */

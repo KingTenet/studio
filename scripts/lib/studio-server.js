@@ -9,6 +9,7 @@
  * the chat's Ask / Plan / Build switch (mode),
  * the feature (feature/start, feature/check, feature/keep, feature/discard, feature/go-back, feature/bring-back),
  * the versions (version/preview, version/end-preview, version/restore),
+ * proposals (proposals: the owner's open ones; proposal/send: a copy's kept versions back to its source; proposal/try),
  * the chat (session, session/send),
  * artifacts (list, serve, remove, unnote, artifact-shot), Draw and dropped files (drawing, upload),
  * dictation (listener, transcribe, dictation-log, vad/) and jobs (run: start or resume Claude, rebuild the artifact index).
@@ -33,6 +34,7 @@ const { COMMAND_SHELL_MARKER, pausedSessions, processTree, readClosed, logSessio
 const { describe: describeArtifacts, folderFor: artifactFolder, locate: locateArtifact, remove: removeArtifacts, removeNote: removeArtifactNote } = require('./artifacts');
 const { hasInputBox, paneInput, panePrompt, readTranscript, sessionTitle, stripAnsi, transcriptPath, usageLimit } = require('./session-view');
 const { EFFORT, bringBack, discard: discardFeature, endPreview, goBack, keep: keepFeature, nextVersion, preview, pushInBackground, read: readFeature, readMode, restore, runGate, setMode, start: startFeature, summarise, versions } = require('./feature');
+const { copyInfo, hasPending: proposalClosesPending, retryInBackground: retryProposalCloses, settleInBackground: settleProposal } = require('./proposal');
 
 const SCRIPTS = path.resolve(__dirname, '..');
 const WEB_DIST = path.resolve(SCRIPTS, '..', 'web', 'dist');
@@ -1216,6 +1218,7 @@ const state = () => {
       paused: pausedOffers(readClosed(), app.dir, runningSessions, livePanes).map((record) => ({ ...record, title: sessionTitle(record.sessionId), active: lastActive(record.sessionId) })),
       ...readFeature(app.dir),
       versions: versions(app.dir),
+      copy: copyInfo(app.dir),
       mode: readMode(app.dir),
     },
     prefs: { tooltips: config.prefs?.tooltips !== false, ui: mergeUiPrefs(config.prefs?.ui) },
@@ -1487,6 +1490,7 @@ const keepFeatureNow = async (req, res) => {
   const appDir = appInfo().dir;
   const chat = chatAgent(appDir);
   if (refuseWhileBusy(res, chat, 'Keep it')) return;
+  const tried = readFeature(appDir).feature?.proposal;
   let kept;
   try {
     kept = await whileKeeping(async () => keepFeature(appDir, { summary: typeof summary === 'string' ? summary : '', anyway: anyway === true }));
@@ -1495,6 +1499,7 @@ const keepFeatureNow = async (req, res) => {
     return;
   }
   pushInBackground(appDir, ['main']);
+  if (tried) settleProposal(appDir, tried, { version: kept.version });
   updateRealApp(appDir);
   await clearChat(chat);
   sendJson(res, 200, kept);
@@ -1517,6 +1522,7 @@ const discardFeatureNow = async (req, res) => {
   const appDir = appInfo().dir;
   const chat = chatAgent(appDir);
   if (refuseWhileBusy(res, chat, 'Discard it')) return;
+  const tried = readFeature(appDir).feature?.proposal;
   let discarded;
   try {
     discarded = discardFeature(appDir);
@@ -1525,6 +1531,7 @@ const discardFeatureNow = async (req, res) => {
     return;
   }
   pushInBackground(appDir);
+  if (tried) settleProposal(appDir, tried, {});
   await clearChat(chat);
   sendJson(res, 200, discarded);
 };
@@ -1606,6 +1613,64 @@ const restoreVersionNow = async (req, res) => {
   sendJson(res, 200, restored);
 };
 
+// --- proposals: pull requests from copies of the app (proposal.js) ----------------------------
+
+/** Runs proposal.js's send, list or try in a process of its own, so GitHub is never waited on here: { value } or { error }. */
+const runProposal = (args) =>
+  new Promise((resolve) =>
+    execFile(process.execPath, [path.join(__dirname, 'proposal.js'), 'json', ...args], { timeout: 150_000, maxBuffer: 10_000_000 }, (error, stdout) => {
+      try {
+        resolve(JSON.parse(stdout));
+      } catch {
+        resolve({ error: error ? `couldn't ask GitHub: ${error.message.split('\n')[0]}` : 'no answer from GitHub' });
+      }
+    })
+  );
+
+// The owner's open proposals, asked of GitHub at most once a minute unless the page asks afresh.
+const PROPOSALS_MS = 60_000;
+let proposalsCache = null;
+
+/** GET: { proposals } (or { error }), for the app the studio works on; ?fresh=1 asks GitHub again. */
+const proposalsNow = async (res, fresh) => {
+  const appDir = appInfo().dir;
+  if (fresh || !proposalsCache || proposalsCache.appDir !== appDir || Date.now() - proposalsCache.at >= PROPOSALS_MS) {
+    const { value, error } = await runProposal(['list', appDir]);
+    proposalsCache = { at: Date.now(), appDir, body: error ? { error } : { proposals: value } };
+  }
+  sendJson(res, 200, proposalsCache.body);
+};
+
+/** Sends a copy's kept versions back to its source as a pull request (or updates the open one). */
+const sendProposalNow = async (req, res) => {
+  const { value, error } = await runProposal(['send', appInfo().dir]);
+  dropSharedState();
+  sendJson(res, error ? 409 : 200, error ? { error } : value);
+};
+
+/**
+ * Tries proposal { number } as a feature: answers { feature, conflicts, message }, message being what Claude is to be sent in
+ * Build when the changes conflict (null when they don't). Refused while Claude is working or waiting on a question.
+ */
+const tryProposalNow = async (req, res) => {
+  const { number } = JSON.parse(await readBody(req));
+  if (!Number.isInteger(number) || number < 1) {
+    sendJson(res, 400, { error: 'Say which pull request, by its number.' });
+    return;
+  }
+  const appDir = appInfo().dir;
+  if (refuseWhileBusy(res, chatAgent(appDir), 'Try it')) return;
+  const { value, error } = await runProposal(['try', appDir, String(number)]);
+  proposalsCache = null;
+  dropSharedState();
+  if (error) {
+    sendJson(res, 409, { error });
+    return;
+  }
+  pushInBackground(appDir);
+  sendJson(res, 200, value);
+};
+
 // --- the cockpit page and the API --------------------------------------------------------
 
 // When an open cockpit page last asked for the state (0: none since the server started).
@@ -1654,6 +1719,10 @@ const handle = async (req, res) => {
   }
   if (req.method === 'GET' && url.pathname === '/_env/api/page-seen') {
     sendJson(res, 200, { seenMsAgo: pageSeenAt ? Date.now() - pageSeenAt : null });
+    return;
+  }
+  if (req.method === 'GET' && url.pathname === '/_env/api/proposals') {
+    await proposalsNow(res, url.searchParams.get('fresh') === '1');
     return;
   }
   if (req.method === 'GET' && url.pathname === '/_env/api/app/log') {
@@ -1884,6 +1953,12 @@ const handle = async (req, res) => {
     await startFeatureNow(req, res);
     return;
   }
+  const proposalAction = { '/_env/api/proposal/send': sendProposalNow, '/_env/api/proposal/try': tryProposalNow }[url.pathname];
+  if (req.method === 'POST' && proposalAction) {
+    if (needsJobHeader(req, res)) return;
+    await proposalAction(req, res);
+    return;
+  }
   const featureAction = { '/_env/api/feature/check': checkFeatureNow, '/_env/api/feature/keep': keepFeatureNow, '/_env/api/feature/discard': discardFeatureNow, '/_env/api/feature/go-back': goBackNow, '/_env/api/feature/bring-back': bringBackNow, '/_env/api/version/preview': previewVersionNow, '/_env/api/version/end-preview': endPreviewNow, '/_env/api/version/restore': restoreVersionNow }[url.pathname];
   if (req.method === 'POST' && featureAction) {
     if (needsJobHeader(req, res)) return;
@@ -1926,6 +2001,8 @@ if (require.main === module) {
   setInterval(() => {
     const appDir = appInfo().dir;
     if (readFeature(appDir).unpushed.length) pushInBackground(appDir);
+    // So does closing a kept or discarded proposal's pull request.
+    if (proposalClosesPending(appDir)) retryProposalCloses(appDir);
   }, PUSH_RETRY_MS);
 }
 

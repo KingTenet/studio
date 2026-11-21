@@ -271,7 +271,7 @@ const KeepOrDiscard = ({ w, feature }: { w: App; feature: Feature }) => {
   const discard = async () => {
     const latest = w.versions.at(-1)?.tag ?? 'the latest version'
     const ok = await confirm(
-      `Discard "${feature.name}" and its ${plural(feature.checkpoints.length, 'checkpoint')}?\nThe app goes back to ${latest}, and its data back to how it was when you started "${feature.name}". This can't be undone.`
+      `Discard "${feature.name}" and its ${plural(feature.checkpoints.length, 'checkpoint')}?\nThe app goes back to ${latest}, and its data back to how it was when you started "${feature.name}". This can't be undone.${feature.proposal ? `\n@${feature.proposal.author}'s proposal #${feature.proposal.number} is closed, with a note that you didn't keep it.` : ''}`
     )
     if (!ok) return
     setDiscarding(true)
@@ -411,6 +411,15 @@ export const FeaturePanel = ({ w }: { w: App | null }) => {
         </span>
         <span className="ml-auto shrink-0 text-xs text-muted-foreground">{plural(feature.checkpoints.length, 'checkpoint')}</span>
       </div>
+      {feature.proposal && (
+        <p className="text-xs text-muted-foreground">
+          From @{feature.proposal.author}'s{' '}
+          <a className="underline underline-offset-2 hover:text-foreground" href={feature.proposal.url} target="_blank" rel="noreferrer">
+            proposal #{feature.proposal.number}
+          </a>
+          . Keep it or discard it, and the proposal is closed with a note saying which.
+        </p>
+      )}
       {w.refused && (
         <div className="grid gap-1 rounded-lg border border-amber-600/40 bg-amber-500/10 p-2 text-sm" role="status">
           <span className="flex items-center gap-1.5 font-medium">

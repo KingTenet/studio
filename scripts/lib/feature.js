@@ -11,7 +11,8 @@
  *
  * Its state lives outside the app's git, in STUDIO_HOME/features/<app folder, named the way Claude names project folders>/:
  *   feature.json      the open feature, absent when none is: { name, startedAt, base (main's sha it started from),
- *                     checkpoints: [{ sha, label, prompt, at }] }
+ *                     checkpoints: [{ sha, label, prompt, at }], proposal (one tried from a pull request, proposal.js:
+ *                     { number, url, author, title, repo }) }
  *   turn.json         the prompt of the turn under way ({ prompt, at }), from the UserPromptSubmit hook
  *   push.json         { pending: { <branch>: { at, error } } }: the branches whose last push failed
  *   snapshots/<sha>/  the app's data/ (without logs/) as it was at that commit: the feature's start (base) and
@@ -227,9 +228,10 @@ const restoreData = (appDir, sha) => {
 
 /**
  * Starts a feature: develop is reset to main and checked out (changes not yet committed come along), data/ is
- * snapshotted as the feature's start, and develop is pushed. Refused while a feature is open.
+ * snapshotted as the feature's start, and develop is pushed. Refused while a feature is open. `proposal`: the pull request it
+ * is tried from (proposal.js tryIt), closed when the feature is kept or discarded.
  */
-const start = (appDir, name, now = new Date()) => {
+const start = (appDir, name, now = new Date(), { proposal } = {}) => {
   const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
   if (!clean) throw new Error('a feature needs a name');
   return withLock(appDir, () => {
@@ -240,7 +242,7 @@ const start = (appDir, name, now = new Date()) => {
     git(appDir, 'checkout', '-q', '-B', 'develop', 'main');
     fs.rmSync(files(appDir).snapshots, { recursive: true, force: true });
     snapshotData(appDir, base);
-    const feature = { name: clean, startedAt: now.toISOString(), base, checkpoints: [] };
+    const feature = { name: clean, startedAt: now.toISOString(), base, checkpoints: [], ...(proposal ? { proposal } : {}) };
     writeJson(files(appDir).feature, feature);
     return feature;
   });

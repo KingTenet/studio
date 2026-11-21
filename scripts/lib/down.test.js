@@ -145,3 +145,24 @@ test('studio on its own, or help, shows the help page; a wrong command or wrong 
     t.cleanup();
   }
 });
+
+test('studio send, proposals and try: their help; try takes a number and needs the studio running', () => {
+  const t = setup({ running: false });
+  try {
+    for (const [command, first] of [['send', /^studio send\n/], ['proposals', /^studio proposals\n/], ['try', /^studio try <number>\n/]]) {
+      const help = spawnSync(STUDIO, ['help', command], { encoding: 'utf8', env: t.env });
+      assert.equal(help.status, 0, command);
+      assert.match(help.stdout, first);
+    }
+    assert.match(spawnSync(STUDIO, ['help'], { encoding: 'utf8', env: t.env }).stdout, /studio send .*\n {2}studio proposals .*\n {2}studio try <number>/);
+    for (const args of [['try'], ['try', 'twelve'], ['try', '12', '13'], ['send', 'extra']]) {
+      const wrong = spawnSync(STUDIO, args, { encoding: 'utf8', env: t.env });
+      assert.equal(wrong.status, 2, args.join(' '));
+    }
+    const down = spawnSync(STUDIO, ['try', '12'], { encoding: 'utf8', env: t.env });
+    assert.equal(down.status, 1);
+    assert.match(down.stderr, /The studio isn't running\. Start it with studio up/);
+  } finally {
+    t.cleanup();
+  }
+});

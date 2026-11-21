@@ -40,6 +40,10 @@
 #        studio switch <app>
 #        studio clone <source> [<name>]   # someone else's Studio app (a GitHub URL, owner/repo, or a local folder with
 #                                         # its git repo) into ~/Studio/<name>, then switches to it; nothing is pushed back
+#                                         # unless you send it
+#        studio send              # in a copy: the versions kept in it, to its owner as a GitHub pull request (a proposal)
+#        studio proposals         # in your own app: the pull requests sent from copies of it
+#        studio try <number>      # opens one as a feature in the studio (it must be running), to keep or discard
 #        studio run [<app>]
 #        studio stop [<app>]      # stops the app running for real (studio run)
 #        studio status            # which services are running, which app the studio works on, which apps run for real
@@ -102,7 +106,10 @@ ${b}Your apps${r}
   studio switch <name>       Work on another of your apps
   studio clone <source> [<name>]
                              Copy someone else's Studio app (a GitHub URL, owner/repo, or a folder) and switch to it;
-                             nothing is pushed back to them
+                             nothing is pushed back to them unless you send it
+  studio send                In a copy: send the versions you kept to its owner, for them to try
+  studio proposals           What people have sent you from their copies of your app
+  studio try <number>        Try one of them as a feature, then keep it or discard it
   studio run [<name>]        Open your app for real, on its own data, at http://localhost:${STUDIO_LIVE_PORT:-5001}
   studio stop [<name>]       Stop the app you opened with studio run
 
@@ -170,7 +177,7 @@ command_help() {
     clone)
       printf '%sstudio clone%s <source> [<name>] [--yes]\n\n' "$b" "$r"
       echo "Copies someone else's Studio app into ~/Studio and switches to it, from their latest kept version."
-      echo "Nothing is ever pushed back to them, and their data isn't copied (it isn't in git)."
+      echo "Nothing is pushed back to them unless you send it (studio send), and their data isn't copied (it isn't in git)."
       echo
       echo "  <source>   a GitHub URL, owner/repo, or a folder with the app's git repository"
       echo "  <name>     what to call it here (default: the repo's name)"
@@ -178,6 +185,22 @@ command_help() {
       echo
       echo "  e.g.  studio clone sam-rivers/recipe-box"
       echo "        studio clone https://github.com/sam-rivers/recipe-box my-recipes" ;;
+    send)
+      printf '%sstudio send%s\n\n' "$b" "$r"
+      echo "In a copy of someone else's app (studio clone): sends the versions you kept in it to them, as a GitHub pull request."
+      echo "They try it in their studio and keep it or not. Send again after keeping more, and the same request is updated."
+      echo "Only your kept versions go: not the feature you're building, and not your data." ;;
+    proposals)
+      printf '%sstudio proposals%s\n\n' "$b" "$r"
+      echo "In your own app: the pull requests people sent from their copies of it (studio send), with their numbers."
+      echo "Try one with studio try <number>, or Try it under Versions in the studio." ;;
+    try)
+      printf '%sstudio try%s <number>\n\n' "$b" "$r"
+      echo "Opens a proposal (see studio proposals) as a feature on your latest version and your data, in the studio."
+      echo "Keep makes it your next version; Discard drops it. Either way, its pull request is closed with a note."
+      echo "The studio must be running (studio up), with no feature open."
+      echo
+      echo "  e.g.  studio try 12" ;;
     run)
       printf '%sstudio run%s [<name>]\n\n' "$b" "$r"
       echo "Opens an app for real, on its own data, at http://localhost:${STUDIO_LIVE_PORT:-5001}: the newest version you kept."
@@ -225,6 +248,9 @@ case "${1:-} ${2:-}" in
   new\ ?*) ;;
   switch\ ?*) [ $# -eq 2 ] || usage "$1" ;;
   clone\ ?*) [ $# -le 4 ] || usage "$1" ;;
+  "send ") ;;
+  "proposals ") ;;
+  try\ ?*) [ $# -eq 2 ] && [[ "$2" =~ ^#?[0-9]+$ ]] || usage "$1" ;;
   run\ *) [ $# -le 3 ] || usage "$1" ;;
   stop\ *) [ $# -le 2 ] || usage "$1" ;;
   "logs ") ;;
@@ -611,10 +637,36 @@ if [ "$1" = clone ]; then
     [ -n "$(git -C "$dir" rev-list main..upstream/develop 2>/dev/null)" ]; then
     echo "Their work in progress (not kept yet) is on upstream/develop; the studio starts from ${latest:-main}."
   fi
-  echo "Nothing is pushed back to $from. Its data isn't in git, so the app starts with an empty database."
+  echo "Nothing is pushed back to $from unless you send it (studio send). Its data isn't in git, so the app starts with an empty database."
   # Replacing the copy the studio works on: it stopped above, so up starts it afresh on the new copy.
   if [ "$replacing" = true ] && [ "${current:-}" = "$(cd "$dir" && pwd -P)" ]; then exec "$0" up; fi
   exec "$0" switch "$name"
+fi
+
+# --- studio send, proposals, try (scripts/lib/proposal.js) ---------------------------------------
+
+if [ "$1" = send ] || [ "$1" = proposals ]; then
+  app="$(config .appDir)"
+  [ -n "$app" ] || { echo "The studio has no app yet. Make one with studio new <name>." >&2; exit 1; }
+  [ "$1" = send ] && action=send || action=list
+  exec node "$STUDIO_DIR/scripts/lib/proposal.js" "$action" "$app"
+fi
+
+if [ "$1" = try ]; then
+  # Through the studio's server, which starts the feature the way the cockpit does (not while Claude is busy).
+  answer=$(curl -s -X POST -H 'X-Studio: 1' --data "{\"number\": ${2#\#}}" "http://localhost:$STUDIO_PORT/_env/api/proposal/try") || {
+    echo "The studio isn't running. Start it with studio up, then try again." >&2
+    exit 1
+  }
+  error=$(jq -r '.error // empty' <<<"$answer")
+  [ -z "$error" ] || { echo "$error" >&2; exit 1; }
+  echo "Trying \"$(jq -r '.feature.name' <<<"$answer")\" from @$(jq -r '.feature.proposal.author' <<<"$answer"), on your latest version and your data."
+  conflicts=$(jq -r '.conflicts | join(", ")' <<<"$answer")
+  if [ -n "$conflicts" ]; then
+    echo "Its changes clash with yours in $conflicts. In the studio, switch the chat to Build and ask Claude to resolve them."
+  fi
+  echo "Look at it in the studio, then Keep it (your next version) or Discard it. Either way its pull request is closed."
+  exit 0
 fi
 
 # --- studio switch --------------------------------------------------------------------------------
