@@ -13,11 +13,12 @@ process.env.STUDIO_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-server-t
 
 const { updateRealApp, withPaneLock, typeEffort, typeInto, clearInput, serveVadFile, appAgents, devLogTail, looksCrashed, artifactFile, artifactShotArgs, actionRecord, checkInListener, cleanTranscript, answerFreeText, inApp, isLocalHost, jobScript, keepDrawing, keepUpload, mayRunJobs, mergeUiPrefs, notePageContext, pausedOffers, recordingDir, servedArtifact, streamJob, suspectTranscript, takeRestoredInput, tabState, updateListener, wavStats } = require('./studio-server');
 
-test('isLocalHost: localhost and 127.0.0.1 only, so a rebound DNS name is refused', () => {
+test('isLocalHost: localhost, its subdomains (which browsers resolve to loopback) and 127.0.0.1, so a rebound DNS name is refused', () => {
   assert.ok(isLocalHost('localhost'));
   assert.ok(isLocalHost('localhost:4000'));
   assert.ok(isLocalHost('127.0.0.1:4000'));
-  assert.ok(!isLocalHost('app.localhost'));
+  assert.ok(isLocalHost('studio-main.localhost'));
+  assert.ok(!isLocalHost('localhost.evil'));
   assert.ok(!isLocalHost('evil.example'));
   assert.ok(!isLocalHost('localhost.evil.example'));
   assert.ok(!isLocalHost(undefined));
@@ -26,6 +27,7 @@ test('isLocalHost: localhost and 127.0.0.1 only, so a rebound DNS name is refuse
 test('mayRunJobs: needs the custom header and a localhost origin when there is one', () => {
   assert.ok(mayRunJobs({ 'x-studio': '1', origin: 'http://localhost:4000' }));
   assert.ok(mayRunJobs({ 'x-studio': '1' }));
+  assert.ok(mayRunJobs({ 'x-studio': '1', origin: 'http://studio-main.localhost' }));
   assert.ok(!mayRunJobs({ origin: 'http://localhost:4000' }));
   assert.ok(!mayRunJobs({ 'x-studio': '1', origin: 'https://evil.example' }));
   assert.ok(!mayRunJobs({ 'x-studio': '1', origin: 'http://localhost.evil.example' }));

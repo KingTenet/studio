@@ -4,7 +4,7 @@ A harness for building one web app with Claude Code, a feature at a time, withou
 
 **New here?** Read the [Getting Started guide](https://kingtenet.github.io/studio/) (`docs/index.html`): installing Studio, making your app, and building it one feature at a time.
 
-Studio runs in the browser at http://localhost:4000. The page has three columns:
+Studio runs in the browser at http://localhost:4400. The page has three columns:
 
 - **Feature and versions** (left): the feature being built, and the versions kept so far.
 - **The app, its artifacts and a drawing board** (middle): the app runs live from its dev server on http://localhost:4001.
@@ -71,7 +71,7 @@ When something breaks, the cockpit says so: a crashed server or a page that thro
 
 ```sh
 cd web && pnpm install && pnpm build             # the cockpit page
-node scripts/lib/studio-server.js                # http://localhost:4000 (STUDIO_HOME, STUDIO_PORT)
+node scripts/lib/studio-server.js                # http://localhost:4400 (STUDIO_HOME, STUDIO_PORT)
 node --test scripts/lib/*.test.js                # server and script tests
 cd web && pnpm test && pnpm lint                 # page tests
 bash scripts/live-mode-check.sh                  # Ask/Plan/Build against the real Claude Code (opt-in: spends tokens)

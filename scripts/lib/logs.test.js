@@ -48,7 +48,7 @@ test('studio logs zips the logs, the app\'s dev.log, the config and a descriptio
     const info = execFileSync('unzip', ['-p', zip, '*/info.txt'], { encoding: 'utf8' });
     assert.match(info, /ProductVersion/);
     assert.match(info, /App .*my-app, on main/);
-    assert.match(info, /port 4000: (in use|free)/);
+    assert.match(info, /port 4400: (in use|free)/);
   } finally {
     t.cleanup();
   }

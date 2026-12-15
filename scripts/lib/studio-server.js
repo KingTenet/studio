@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The studio's local server, at http://localhost:4000: it serves the cockpit page and the API behind it,
+ * The studio's local server, at http://localhost:4400: it serves the cockpit page and the API behind it,
  * for one app (config.appDir) and the Claude session working on it in a herdr pane.
  *
  * The API: /_env/api/state (the app, its Claude pane, the feature being built, its versions, the chat's mode and the shared prefs),
@@ -38,11 +38,11 @@ const { copyInfo, hasPending: proposalClosesPending, retryInBackground: retryPro
 
 const SCRIPTS = path.resolve(__dirname, '..');
 const WEB_DIST = path.resolve(SCRIPTS, '..', 'web', 'dist');
-const CONTROL_PORT = Number(process.env.STUDIO_PORT ?? 4000);
+const CONTROL_PORT = Number(process.env.STUDIO_PORT ?? 4400);
 const STUDIO_HOME = process.env.STUDIO_HOME ?? path.join(os.homedir(), '.studio');
 const CONFIG_FILE = path.join(STUDIO_HOME, 'config.json');
-const LOCAL_HOST = /^localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/;
-const LOCAL_ORIGIN = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/;
+const LOCAL_HOST = /^(?:[a-z0-9-]+\.)*localhost(?::\d+)?$|^127\.0\.0\.1(?::\d+)?$/;
+const LOCAL_ORIGIN = /^http:\/\/(?:(?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1)(?::\d+)?$/;
 // The app's label in pending keys, logs and the folders for drawings and uploads: there's only the one.
 const LABEL = 'app';
 

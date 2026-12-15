@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The studio's one command. `studio up` updates this harness (git pull --ff-only; when that fails it carries on
 # with the version there is), builds the cockpit page if it is missing or out of date, starts the studio's herdr
-# workspace, or completes it if it's already there, and opens the cockpit at http://localhost:4000.
+# workspace, or completes it if it's already there, and opens the cockpit at http://localhost:4400.
 #
 # The workspace has a tab for each of these:
 #   claude   Claude working on the app, in auto mode with claude/settings.json (its hooks and allowlist) and
@@ -57,7 +57,7 @@
 # (the cockpit's actions) and job-*.log. One past 5 MB is cut to its last 1 MB.
 #
 # Environment: STUDIO_HOME (default ~/.studio, holding config.json with the app's appDir and appPort),
-# STUDIO_PORT (the cockpit's port, default 4000), STUDIO_WHISPER_PORT (whisper-server's port, default 8178),
+# STUDIO_PORT (the cockpit's port, default 4400), STUDIO_WHISPER_PORT (whisper-server's port, default 8178),
 # STUDIO_WHISPER_MODEL (its model, default ~/.whisper/ggml-small.en.bin), STUDIO_WORKSPACE (the workspace's label, default studio),
 # STUDIO_CLAUDE_CMD (run in place of claude, for trying this out), STUDIO_NO_OPEN=1 (don't open the browser),
 # STUDIO_LIVE_PORT (where `studio run` serves the app, default 5001; not 5000, which AirPlay Receiver holds).
@@ -78,7 +78,7 @@ if ! command -v brew >/dev/null; then
   done
 fi
 export STUDIO_HOME="${STUDIO_HOME:-$HOME/.studio}"
-export STUDIO_PORT="${STUDIO_PORT:-4000}"
+export STUDIO_PORT="${STUDIO_PORT:-4400}"
 export STUDIO_WHISPER_PORT="${STUDIO_WHISPER_PORT:-8178}"
 WHISPER_MODEL="${STUDIO_WHISPER_MODEL:-$HOME/.whisper/ggml-small.en.bin}"
 WORKSPACE="${STUDIO_WORKSPACE:-studio}"

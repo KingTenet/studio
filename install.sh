@@ -205,7 +205,7 @@ All set. To start the studio, type:
 
     studio up
 
-The studio opens in the browser at http://localhost:4000.
+The studio opens in the browser at http://localhost:4400.
 
 To use $APP_NAME for real, on its own data, open $APP_NAME in ~/Applications (or put it in the Dock).
 It runs the newest version you kept.
@@ -221,6 +221,6 @@ The name can have lowercase letters, numbers and dashes. Then start the studio w
 
     studio up
 
-It opens in the browser at http://localhost:4000.
+It opens in the browser at http://localhost:4400.
 EOF
 fi
